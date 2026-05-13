@@ -1,0 +1,32 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Env and secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# Go build and test artifacts
+bin/
+dist/
+build/
+*.out
+*.test
+*.prof
+coverage.out
+
+# Dependency and package managers
+node_modules/
+
+# Runtime / temp files
+tmp/
+temp/
+*.tmp

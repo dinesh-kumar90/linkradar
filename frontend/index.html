@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>LinkRadar — Broken Link Auditor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #07080a;
+    --surface: #0e1016;
+    --surface2: #161921;
+    --border: #1e2330;
+    --border2: #2a3044;
+    --accent: #00e5ff;
+    --accent2: #7c3aed;
+    --red: #ff4444;
+    --amber: #ffaa00;
+    --green: #00cc88;
+    --text: #e8ecf5;
+    --muted: #6b7a99;
+    --muted2: #3d4a66;
+    --font-display: 'Syne', sans-serif;
+    --font-body: 'Inter', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+    --r: 10px;
+    --r-sm: 6px;
+  }
+
+  html { font-size: 16px; scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Grid BG ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── Glow ── */
+  .glow-orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(120px);
+    pointer-events: none;
+    z-index: 0;
+  }
+  .glow-orb.cyan { width: 500px; height: 500px; background: rgba(0,229,255,.06); top: -100px; right: -100px; }
+  .glow-orb.purple { width: 400px; height: 400px; background: rgba(124,58,237,.07); bottom: 0; left: -100px; }
+
+  /* ── Layout ── */
+  #root { position: relative; z-index: 1; display: flex; min-height: 100vh; }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    width: 240px;
+    flex-shrink: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 24px 0;
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+    z-index: 10;
+  }
+
+  .sidebar-logo {
+    padding: 0 24px 28px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+
+  .logo-mark {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+  }
+
+  .logo-icon {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+
+  .logo-name {
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--text);
+    letter-spacing: -.5px;
+  }
+
+  .logo-name span { color: var(--accent); }
+
+  .nav-section { padding: 0 12px; margin-bottom: 4px; }
+  .nav-label { font-size: 10px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; padding: 8px 12px 6px; }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--r-sm);
+    cursor: pointer;
+    transition: all .15s ease;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 500;
+    border: none;
+    background: none;
+    width: 100%;
+    text-align: left;
+  }
+
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+
+  .nav-item.active {
+    background: rgba(0,229,255,.08);
+    color: var(--accent);
+    border: 1px solid rgba(0,229,255,.15);
+  }
+
+  .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+
+  .sidebar-bottom {
+    margin-top: auto;
+    padding: 16px 12px 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .user-pill {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--r-sm);
+    background: var(--surface2);
+    cursor: pointer;
+  }
+
+  .user-avatar {
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; color: white;
+  }
+
+  .user-info { flex: 1; overflow: hidden; }
+  .user-name { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .user-plan { font-size: 11px; color: var(--accent); font-weight: 500; }
+
+  /* ── Main ── */
+  .main { margin-left: 240px; flex: 1; padding: 32px; min-height: 100vh; }
+
+  /* ── Page Header ── */
+  .page-header { margin-bottom: 32px; }
+  .page-title { font-family: var(--font-display); font-size: 28px; font-weight: 800; color: var(--text); letter-spacing: -.5px; }
+  .page-sub { color: var(--muted); font-size: 14px; margin-top: 4px; }
+
+  /* ── Auth Screen ── */
+  .auth-screen {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100;
+    background: var(--bg);
+  }
+
+  .auth-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 40px;
+    width: 420px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .auth-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+  }
+
+  .auth-logo { text-align: center; margin-bottom: 28px; }
+  .auth-logo .logo-icon { width: 52px; height: 52px; font-size: 26px; margin: 0 auto 10px; }
+  .auth-logo h1 { font-family: var(--font-display); font-size: 22px; font-weight: 800; }
+  .auth-logo h1 span { color: var(--accent); }
+  .auth-logo p { color: var(--muted); font-size: 13px; margin-top: 4px; }
+
+  .auth-tabs { display: flex; background: var(--surface2); border-radius: var(--r-sm); padding: 3px; margin-bottom: 24px; }
+  .auth-tab {
+    flex: 1; padding: 8px; border-radius: 5px; border: none; cursor: pointer;
+    font-family: var(--font-body); font-size: 13px; font-weight: 600;
+    background: none; color: var(--muted); transition: all .15s;
+  }
+  .auth-tab.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+
+  .form-group { margin-bottom: 16px; }
+  .form-label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .5px; }
+
+  .form-input {
+    width: 100%; padding: 11px 14px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 14px;
+    outline: none;
+    transition: border-color .15s;
+  }
+
+  .form-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,229,255,.08); }
+  .form-input::placeholder { color: var(--muted2); }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 11px 20px;
+    border-radius: var(--r-sm);
+    font-family: var(--font-body);
+    font-size: 14px; font-weight: 600;
+    cursor: pointer; border: none;
+    transition: all .15s;
+    white-space: nowrap;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #000;
+    width: 100%;
+  }
+  .btn-primary:hover { background: #33eeff; transform: translateY(-1px); box-shadow: 0 4px 20px rgba(0,229,255,.3); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-primary:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+  .btn-outline {
+    background: transparent;
+    border: 1px solid var(--border2);
+    color: var(--text);
+  }
+  .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+
+  .btn-ghost { background: transparent; color: var(--muted); }
+  .btn-ghost:hover { color: var(--text); background: var(--surface2); }
+
+  .btn-danger { background: rgba(255,68,68,.15); color: var(--red); border: 1px solid rgba(255,68,68,.3); }
+  .btn-danger:hover { background: rgba(255,68,68,.25); }
+
+  .btn-sm { padding: 7px 14px; font-size: 12px; }
+
+  .error-msg { color: var(--red); font-size: 12px; margin-top: 8px; padding: 8px 12px; background: rgba(255,68,68,.1); border-radius: var(--r-sm); border: 1px solid rgba(255,68,68,.2); }
+
+  /* ── Stats Row ── */
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color .2s;
+  }
+  .stat-card:hover { border-color: var(--border2); }
+
+  .stat-card::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .stat-card.total::after { background: var(--accent); }
+  .stat-card.err404::after { background: var(--red); }
+  .stat-card.redir::after { background: var(--amber); }
+  .stat-card.ok::after { background: var(--green); }
+
+  .stat-icon { font-size: 22px; margin-bottom: 12px; }
+  .stat-value { font-family: var(--font-display); font-size: 32px; font-weight: 800; color: var(--text); line-height: 1; }
+  .stat-label { font-size: 12px; color: var(--muted); margin-top: 4px; font-weight: 500; }
+
+  /* ── New Scan Form ── */
+  .scan-form-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 24px;
+    margin-bottom: 28px;
+  }
+
+  .scan-form-title { font-family: var(--font-display); font-size: 16px; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+  .scan-form-title::before { content: '⚡'; }
+
+  .scan-row { display: flex; gap: 12px; align-items: flex-end; }
+  .scan-row .form-group { flex: 1; margin-bottom: 0; }
+
+  .url-input-wrap { position: relative; }
+  .url-prefix {
+    position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+    color: var(--muted); font-size: 13px; font-family: var(--font-mono);
+    pointer-events: none;
+  }
+  .url-input-wrap .form-input { padding-left: 14px; }
+
+  .options-row { display: flex; gap: 12px; margin-top: 12px; }
+  .option-group { display: flex; flex-direction: column; gap: 4px; }
+  .option-label { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .5px; }
+
+  .select-input {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 13px;
+    padding: 8px 12px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  /* ── Scans Table ── */
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .section-title { font-family: var(--font-display); font-size: 18px; font-weight: 700; }
+
+  .table-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    overflow: hidden;
+  }
+
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    text-align: left;
+    padding: 12px 16px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .8px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+
+  td { padding: 14px 16px; font-size: 13px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface2); }
+
+  .scan-url { font-family: var(--font-mono); font-size: 12px; color: var(--text); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .scan-platform { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; background: var(--surface2); color: var(--muted); border: 1px solid var(--border); }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 9px; border-radius: 20px;
+    font-size: 11px; font-weight: 600;
+  }
+  .badge.pending { background: rgba(107,122,153,.15); color: var(--muted); border: 1px solid rgba(107,122,153,.3); }
+  .badge.running { background: rgba(0,229,255,.1); color: var(--accent); border: 1px solid rgba(0,229,255,.3); animation: pulse 1.5s ease infinite; }
+  .badge.completed { background: rgba(0,204,136,.1); color: var(--green); border: 1px solid rgba(0,204,136,.3); }
+  .badge.failed { background: rgba(255,68,68,.1); color: var(--red); border: 1px solid rgba(255,68,68,.3); }
+
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .6; } }
+
+  .count-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; }
+  .dot.red { background: var(--red); }
+  .dot.amber { background: var(--amber); }
+  .dot.green { background: var(--green); }
+
+  /* ── Report Panel ── */
+  .report-panel { margin-top: 32px; }
+
+  .report-tabs { display: flex; gap: 4px; margin-bottom: 16px; }
+  .report-tab {
+    padding: 8px 16px;
+    border-radius: var(--r-sm);
+    font-size: 13px; font-weight: 600;
+    cursor: pointer; border: 1px solid var(--border);
+    background: var(--surface2); color: var(--muted);
+    transition: all .15s;
+  }
+  .report-tab.active { background: var(--accent); color: #000; border-color: var(--accent); }
+  .report-tab .tab-count { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 10px; font-size: 10px; background: rgba(0,0,0,.2); }
+
+  .result-row { display: flex; flex-direction: column; gap: 3px; padding: 12px 16px; border-bottom: 1px solid var(--border); transition: background .1s; }
+  .result-row:hover { background: var(--surface2); }
+  .result-row:last-child { border-bottom: none; }
+
+  .result-dest { font-family: var(--font-mono); font-size: 12px; color: var(--text); word-break: break-all; }
+  .result-source { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+  .result-meta { display: flex; gap: 12px; align-items: center; margin-top: 3px; }
+
+  .status-badge {
+    display: inline-flex; align-items: center;
+    padding: 2px 7px; border-radius: 4px;
+    font-size: 10px; font-weight: 700; font-family: var(--font-mono);
+  }
+  .status-badge.s404 { background: rgba(255,68,68,.15); color: var(--red); }
+  .status-badge.s301 { background: rgba(255,170,0,.15); color: var(--amber); }
+  .status-badge.s302 { background: rgba(255,170,0,.1); color: #ffcc55; }
+  .status-badge.s200 { background: rgba(0,204,136,.1); color: var(--green); }
+  .status-badge.s0 { background: rgba(107,122,153,.15); color: var(--muted); }
+
+  .redirect-arrow { color: var(--muted); font-size: 11px; }
+  .redirect-url { font-family: var(--font-mono); font-size: 11px; color: var(--amber); }
+
+  .resp-time { font-size: 11px; color: var(--muted); font-family: var(--font-mono); }
+
+  /* ── API Keys Page ── */
+  .key-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 16px 20px;
+    display: flex; align-items: center; gap: 16px;
+    margin-bottom: 10px;
+    transition: border-color .15s;
+  }
+  .key-card:hover { border-color: var(--border2); }
+  .key-platform-icon { font-size: 22px; width: 40px; text-align: center; }
+  .key-info { flex: 1; }
+  .key-label { font-size: 14px; font-weight: 600; color: var(--text); }
+  .key-platform { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .key-value { font-family: var(--font-mono); font-size: 12px; color: var(--accent); background: var(--surface2); padding: 6px 12px; border-radius: var(--r-sm); border: 1px solid var(--border); }
+  .key-date { font-size: 11px; color: var(--muted2); margin-top: 2px; }
+
+  /* ── Loading / Empty ── */
+  .loading-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 60px; gap: 12px; color: var(--muted); }
+  .spinner { width: 32px; height: 32px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 60px; gap: 10px; color: var(--muted); }
+  .empty-icon { font-size: 40px; opacity: .4; }
+  .empty-title { font-size: 16px; font-weight: 600; color: var(--text); }
+  .empty-sub { font-size: 13px; max-width: 280px; text-align: center; }
+
+  /* ── Toast ── */
+  .toast-wrap { position: fixed; bottom: 24px; right: 24px; z-index: 999; display: flex; flex-direction: column; gap: 8px; }
+  .toast {
+    padding: 12px 18px;
+    border-radius: var(--r-sm);
+    font-size: 13px; font-weight: 500;
+    display: flex; align-items: center; gap: 8px;
+    animation: slideUp .25s ease;
+    max-width: 320px;
+  }
+  .toast.success { background: rgba(0,204,136,.15); border: 1px solid rgba(0,204,136,.3); color: var(--green); }
+  .toast.error { background: rgba(255,68,68,.15); border: 1px solid rgba(255,68,68,.3); color: var(--red); }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* ── Misc ── */
+  .divider { height: 1px; background: var(--border); margin: 20px 0; }
+  .code { font-family: var(--font-mono); font-size: 12px; background: var(--surface2); padding: 12px 16px; border-radius: var(--r-sm); border: 1px solid var(--border); color: var(--accent); overflow-x: auto; }
+
+  .new-key-reveal {
+    background: rgba(0,229,255,.06);
+    border: 1px solid rgba(0,229,255,.3);
+    border-radius: var(--r);
+    padding: 16px 20px;
+    margin-bottom: 20px;
+  }
+  .new-key-label { font-size: 12px; color: var(--accent); font-weight: 600; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+  .new-key-value { font-family: var(--font-mono); font-size: 13px; color: var(--text); word-break: break-all; }
+  .new-key-warn { font-size: 11px; color: var(--muted); margin-top: 6px; }
+
+  /* ── SEO Checker ── */
+  .seo-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 16px; }
+  .seo-card {
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    padding: 14px;
+    background: var(--surface);
+  }
+  .seo-title { font-weight: 700; font-size: 14px; margin-bottom: 6px; }
+  .seo-status { font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 6px; }
+  .seo-status.pass { background: rgba(0,204,136,.12); color: var(--green); }
+  .seo-status.warn { background: rgba(255,170,0,.12); color: var(--amber); }
+  .seo-status.fail { background: rgba(255,68,68,.12); color: var(--red); }
+  .seo-details { color: var(--muted); font-size: 12px; margin-top: 6px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="glow-orb cyan"></div>
+<div class="glow-orb purple"></div>
+<div id="root"></div>
+
+<script type="module">
+// ────────────────────────────────────────────
+// Minimal reactive framework (no build step)
+// ────────────────────────────────────────────
+
+const API = (() => {
+  const { protocol, hostname, port } = window.location;
+  const apiPort = port === '3000' || port === '80' || port === '' ? '8080' : port;
+  return `${protocol}//${hostname}:${apiPort}`;
+})(); // Gateway URL auto-derives from host
+
+let state = {
+  view: 'auth',      // auth | dashboard | scans | report | keys | seo
+  authTab: 'login',
+  token: localStorage.getItem('lr_token') || null,
+  user: JSON.parse(localStorage.getItem('lr_user') || 'null'),
+  scans: [],
+  currentScan: null,
+  currentResults: [],
+  reportTab: 'all',
+  apiKeys: [],
+  newKey: null,
+  loading: false,
+  scanLoading: false,
+  seoLoading: false,
+  toasts: [],
+  error: null,
+  scanForm: { url: '', maxDepth: 3, concurrency: 10, platform: 'web' },
+  keyForm: { label: '', platform: 'web' },
+  seoForm: { url: '' },
+  seoResults: [],
+};
+
+// Auto-login if token exists
+if (state.token && state.user) {
+  state.view = 'dashboard';
+}
+
+function setState(patch) {
+  Object.assign(state, patch);
+  render();
+}
+
+function toast(msg, type = 'success') {
+  const id = Date.now();
+  state.toasts = [...state.toasts, { id, msg, type }];
+  render();
+  setTimeout(() => {
+    state.toasts = state.toasts.filter(t => t.id !== id);
+    render();
+  }, 3500);
+}
+
+// ────────────────────────────────────────────
+// API Client
+// ────────────────────────────────────────────
+
+async function api(method, path, body, authRequired = true) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (authRequired && state.token) headers['Authorization'] = `Bearer ${state.token}`;
+
+  // Demo mode — use mock data when no backend
+  if (window.DEMO_MODE) return mockAPI(method, path, body);
+
+  try {
+    const r = await fetch(API + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || 'Request failed');
+    return data.data;
+  } catch (e) {
+    throw e;
+  }
+}
+
+// ────────────────────────────────────────────
+// DEMO / Mock Data (runs without backend)
+// ────────────────────────────────────────────
+
+window.DEMO_MODE = window.location.search.includes('demo=1'); // add ?demo=1 to force mock mode
+
+const MOCK_LINKS = [
+  { id:'1', scan_id:'s1', source_url:'https://example.com/', dest_url:'https://example.com/about', status_code:200, redirect_to:'', link_text:'About', response_time_ms:142, depth:1 },
+  { id:'2', scan_id:'s1', source_url:'https://example.com/', dest_url:'https://example.com/old-page', status_code:404, redirect_to:'', link_text:'Old Page', response_time_ms:98, depth:1 },
+  { id:'3', scan_id:'s1', source_url:'https://example.com/blog', dest_url:'https://example.com/blog/post-1', status_code:301, redirect_to:'https://example.com/articles/post-1', link_text:'Post 1', response_time_ms:55, depth:2 },
+  { id:'4', scan_id:'s1', source_url:'https://example.com/', dest_url:'https://example.com/promo', status_code:302, redirect_to:'https://example.com/sale', link_text:'Promo', response_time_ms:61, depth:1 },
+  { id:'5', scan_id:'s1', source_url:'https://example.com/blog', dest_url:'https://example.com/missing-image', status_code:404, redirect_to:'', link_text:'', response_time_ms:112, depth:2 },
+  { id:'6', scan_id:'s1', source_url:'https://example.com/shop', dest_url:'https://example.com/products/shoes', status_code:200, redirect_to:'', link_text:'Shoes', response_time_ms:201, depth:2 },
+  { id:'7', scan_id:'s1', source_url:'https://example.com/shop', dest_url:'https://example.com/products/deleted', status_code:404, redirect_to:'', link_text:'Deleted Item', response_time_ms:88, depth:2 },
+  { id:'8', scan_id:'s1', source_url:'https://example.com/', dest_url:'https://example.com/legacy', status_code:301, redirect_to:'https://example.com/new', link_text:'Legacy', response_time_ms:72, depth:1 },
+];
+
+const MOCK_SCANS = [
+  { id:'s1', user_id:'u1', url:'https://example.com', platform:'web', status:'completed', total_links:8, links_404:3, links_301:2, links_302:1, links_ok:2, max_depth:3, concurrency:10, created_at: new Date(Date.now()-3600000).toISOString() },
+  { id:'s2', user_id:'u1', url:'https://my-store.myshopify.com', platform:'shopify', status:'completed', total_links:24, links_404:1, links_301:3, links_302:0, links_ok:20, max_depth:3, concurrency:10, created_at: new Date(Date.now()-86400000).toISOString() },
+  { id:'s3', user_id:'u1', url:'https://demo.mybigcommerce.com', platform:'bigcommerce', status:'running', total_links:0, links_404:0, links_301:0, links_302:0, links_ok:0, max_depth:3, concurrency:10, created_at: new Date().toISOString() },
+];
+
+function mockAPI(method, path, body) {
+  return new Promise((resolve, reject) => {
+    setTimeout(() => {
+      if (path === '/v1/auth/login' || path === '/v1/auth/register') {
+        resolve({ token: 'demo-token', user: { id:'u1', email: body.email, plan:'pro', created_at: new Date().toISOString() } });
+      } else if (path === '/v1/scans' && method === 'GET') {
+        resolve([...MOCK_SCANS]);
+      } else if (path === '/v1/scans' && method === 'POST') {
+        const s = { id:'s'+Date.now(), user_id:'u1', url:body.url, platform:body.platform||'web', status:'running', total_links:0, links_404:0, links_301:0, links_302:0, links_ok:0, max_depth:body.max_depth||3, concurrency:body.concurrency||10, created_at: new Date().toISOString() };
+        MOCK_SCANS.unshift(s);
+        setTimeout(() => { s.status='completed'; s.total_links=15; s.links_404=2; s.links_301=3; s.links_302=1; s.links_ok=9; render(); }, 4000);
+        resolve(s);
+      } else if (path.includes('/results')) {
+        resolve(MOCK_LINKS);
+      } else if (path.includes('/v1/reports/stats')) {
+        resolve({ total_scans:3, total_links:32, total_404:4, total_301:5, total_302:1 });
+      } else if (path === '/v1/auth/api-keys' && method === 'GET') {
+        resolve([
+          { id:'k1', label:'Shopify Store', platform:'shopify', key:'lr_abc123**************************', created_at: new Date().toISOString() },
+          { id:'k2', label:'BigCommerce', platform:'bigcommerce', key:'lr_def456**************************', created_at: new Date().toISOString() },
+        ]);
+      } else if (path === '/v1/auth/api-keys' && method === 'POST') {
+        resolve({ id:'k'+Date.now(), ...body, key:'lr_' + Math.random().toString(36).slice(2).repeat(3), created_at: new Date().toISOString() });
+      } else if (path === '/v1/seo/analyze' && method === 'POST') {
+        resolve({ url: body.url, checks: [
+          { name:'Title tag', status:'pass', details:'Length 54 chars' },
+          { name:'Meta description', status:'warn', details:'Length 180 chars (trim to ~160)' },
+          { name:'H1 headings', status:'pass', details:'Single <h1> present' },
+          { name:'Canonical link', status:'pass', details: body.url },
+          { name:'Language', status:'warn', details:'<html lang> missing' },
+          { name:'Images alt', status:'warn', details:'2 images missing alt text' },
+        ]});
+      } else {
+        resolve({});
+      }
+    }, 400 + Math.random()*400);
+  });
+}
+
+// ────────────────────────────────────────────
+// Actions
+// ────────────────────────────────────────────
+
+async function doAuth(e) {
+  e.preventDefault();
+  const form = e.target;
+  const email = form.email.value;
+  const password = form.password.value;
+  setState({ loading: true, error: null });
+  try {
+    const path = state.authTab === 'login' ? '/v1/auth/login' : '/v1/auth/register';
+    const data = await api('POST', path, { email, password }, false);
+    localStorage.setItem('lr_token', data.token);
+    localStorage.setItem('lr_user', JSON.stringify(data.user));
+    setState({ token: data.token, user: data.user, view: 'dashboard', loading: false });
+    loadScans();
+  } catch (err) {
+    setState({ loading: false, error: err.message });
+  }
+}
+
+async function loadScans() {
+  setState({ scanLoading: true });
+  try {
+    const scans = await api('GET', '/v1/scans');
+    setState({ scans: scans || [], scanLoading: false });
+  } catch {
+    setState({ scanLoading: false });
+  }
+}
+
+async function startScan() {
+  const { url, maxDepth, concurrency, platform } = state.scanForm;
+  if (!url) { toast('Please enter a URL', 'error'); return; }
+  setState({ loading: true });
+  try {
+    const scan = await api('POST', '/v1/scans', { url, max_depth: parseInt(maxDepth), concurrency: parseInt(concurrency), platform });
+    state.scans = [scan, ...state.scans];
+    setState({ loading: false, scanForm: { ...state.scanForm, url: '' } });
+    toast('Scan started! Results will appear shortly.');
+    // Poll for completion
+    if (scan.status === 'running') pollScan(scan.id);
+  } catch (err) {
+    setState({ loading: false });
+    toast(err.message, 'error');
+  }
+}
+
+function pollScan(scanId) {
+  const interval = setInterval(async () => {
+    try {
+      const updated = await api('GET', `/v1/scans/${scanId}`);
+      const idx = state.scans.findIndex(s => s.id === scanId);
+      if (idx !== -1) {
+        state.scans[idx] = updated;
+        render();
+      }
+      if (updated.status !== 'running') {
+        clearInterval(interval);
+        toast(`Scan complete! Found ${updated.links_404} 404s, ${updated.links_301 + updated.links_302} redirects.`);
+      }
+    } catch { clearInterval(interval); }
+  }, 3000);
+}
+
+async function openReport(scan) {
+  setState({ currentScan: scan, view: 'report', currentResults: [], reportTab: 'all' });
+  try {
+    const results = await api('GET', `/v1/scans/${scan.id}/results`);
+    setState({ currentResults: results || [] });
+  } catch {}
+}
+
+async function loadAPIKeys() {
+  try {
+    const keys = await api('GET', '/v1/auth/api-keys');
+    setState({ apiKeys: keys || [] });
+  } catch {}
+}
+
+async function createAPIKey() {
+  const { label, platform } = state.keyForm;
+  if (!label) { toast('Please enter a label', 'error'); return; }
+  setState({ loading: true });
+  try {
+    const key = await api('POST', '/v1/auth/api-keys', { label, platform });
+    setState({ newKey: key, apiKeys: [...state.apiKeys, key], loading: false, keyForm: { label: '', platform: 'web' } });
+    toast('API key created!');
+  } catch (err) {
+    setState({ loading: false });
+    toast(err.message, 'error');
+  }
+}
+
+async function runSEOCheck() {
+  const { url } = state.seoForm;
+  if (!url) { toast('Enter a page URL', 'error'); return; }
+  setState({ seoLoading: true, seoResults: [] });
+  try {
+    const res = await api('POST', '/v1/seo/analyze', { url });
+    setState({ seoResults: res.checks || [], seoLoading: false });
+    toast('SEO check completed');
+  } catch (err) {
+    setState({ seoLoading: false });
+    toast(err.message, 'error');
+  }
+}
+// ensure inline handler finds it even in module scope
+window.runSEOCheck = runSEOCheck;
+
+function logout() {
+  localStorage.removeItem('lr_token');
+  localStorage.removeItem('lr_user');
+  setState({ token: null, user: null, view: 'auth', scans: [], authTab: 'login' });
+}
+
+function navTo(view) {
+  setState({ view });
+  if (view === 'dashboard' || view === 'scans') loadScans();
+  if (view === 'keys') { loadAPIKeys(); setState({ newKey: null }); }
+}
+
+// ────────────────────────────────────────────
+// Renderers
+// ────────────────────────────────────────────
+
+function formatTime(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function platformIcon(p) {
+  const icons = { shopify: '🛍️', bigcommerce: '🏪', web: '🌐', custom: '🔌' };
+  return icons[p] || '🌐';
+}
+
+function statusClass(code) {
+  if (code === 404) return 's404';
+  if (code === 301) return 's301';
+  if (code === 302) return 's302';
+  if (code === 200) return 's200';
+  return 's0';
+}
+
+function filterResults() {
+  const tab = state.reportTab;
+  if (tab === 'all') return state.currentResults;
+  if (tab === '404') return state.currentResults.filter(r => r.status_code === 404);
+  if (tab === '301') return state.currentResults.filter(r => r.status_code === 301);
+  if (tab === '302') return state.currentResults.filter(r => r.status_code === 302);
+  if (tab === 'ok') return state.currentResults.filter(r => r.status_code === 200);
+  return state.currentResults;
+}
+
+function countByStatus(code) {
+  return state.currentResults.filter(r => r.status_code === code).length;
+}
+
+// ────────────────────────────────────────────
+// Main Render
+// ────────────────────────────────────────────
+
+function render() {
+  const root = document.getElementById('root');
+
+  // Toasts
+  const existingToast = document.querySelector('.toast-wrap');
+  if (existingToast) existingToast.remove();
+  if (state.toasts.length) {
+    const tw = document.createElement('div');
+    tw.className = 'toast-wrap';
+    tw.innerHTML = state.toasts.map(t => `
+      <div class="toast ${t.type}">${t.type === 'success' ? '✓' : '✕'} ${t.msg}</div>
+    `).join('');
+    document.body.appendChild(tw);
+  }
+
+  if (!state.token) {
+    root.innerHTML = renderAuth();
+    bindAuth();
+    return;
+  }
+
+  root.innerHTML = `
+    ${renderSidebar()}
+    <div class="main">
+      ${state.view === 'dashboard' ? renderDashboard() : ''}
+      ${state.view === 'scans' ? renderScans() : ''}
+      ${state.view === 'report' ? renderReport() : ''}
+      ${state.view === 'keys' ? renderKeys() : ''}
+      ${state.view === 'seo' ? renderSEO() : ''}
+    </div>
+  `;
+  bindMain();
+}
+
+function renderAuth() {
+  return `
+  <div class="auth-screen">
+    <div class="auth-card">
+      <div class="auth-logo">
+        <div class="logo-icon">🔍</div>
+        <h1>Link<span>Radar</span></h1>
+        <p>Detect 404s, 301s, and 302s across your website</p>
+      </div>
+      <div class="auth-tabs">
+        <button class="auth-tab ${state.authTab === 'login' ? 'active' : ''}" onclick="setState({authTab:'login',error:null})">Sign In</button>
+        <button class="auth-tab ${state.authTab === 'register' ? 'active' : ''}" onclick="setState({authTab:'register',error:null})">Create Account</button>
+      </div>
+      <form id="auth-form" onsubmit="doAuth(event)">
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input class="form-input" type="email" name="email" placeholder="you@company.com" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input class="form-input" type="password" name="password" placeholder="${state.authTab === 'register' ? 'Min 8 characters' : '••••••••'}" required />
+        </div>
+        ${state.error ? `<div class="error-msg">${state.error}</div>` : ''}
+        <button type="submit" class="btn btn-primary" style="margin-top:20px" ${state.loading ? 'disabled' : ''}>
+          ${state.loading ? '⏳ Please wait...' : state.authTab === 'login' ? '→ Sign In' : '→ Create Account'}
+        </button>
+      </form>
+      ${window.DEMO_MODE ? '<p style="text-align:center;font-size:11px;color:var(--muted);margin-top:16px">🎮 Demo mode — any credentials work</p>' : ''}
+    </div>
+  </div>`;
+}
+
+function renderSidebar() {
+  const u = state.user || {};
+  const initials = (u.email || 'U').slice(0, 2).toUpperCase();
+  const nav = (view, icon, label) => `
+    <button class="nav-item ${state.view === view ? 'active' : ''}" onclick="navTo('${view}')">
+      <span class="nav-icon">${icon}</span>${label}
+    </button>`;
+  return `
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-mark">
+        <div class="logo-icon">🔍</div>
+        <span class="logo-name">Link<span>Radar</span></span>
+      </div>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Main</div>
+      ${nav('dashboard', '⬡', 'Dashboard')}
+      ${nav('scans', '🕷️', 'Scans')}
+      ${nav('seo', '📑', 'On-page SEO')}
+    </div>
+    <div class="nav-section" style="margin-top:8px">
+      <div class="nav-label">Account</div>
+      ${nav('keys', '🔑', 'API Keys')}
+    </div>
+    <div class="sidebar-bottom">
+      <div class="user-pill">
+        <div class="user-avatar">${initials}</div>
+        <div class="user-info">
+          <div class="user-name">${u.email || 'User'}</div>
+          <div class="user-plan">${(u.plan || 'free').toUpperCase()}</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="logout()" style="padding:4px 6px;font-size:11px">↩</button>
+      </div>
+    </div>
+  </aside>`;
+}
+
+function renderDashboard() {
+  const scans = state.scans;
+  const totalLinks = scans.reduce((a, s) => a + s.total_links, 0);
+  const total404 = scans.reduce((a, s) => a + s.links_404, 0);
+  const totalRedirects = scans.reduce((a, s) => a + s.links_301 + s.links_302, 0);
+  const totalOK = scans.reduce((a, s) => a + s.links_ok, 0);
+
+  return `
+  <div class="page-header">
+    <div class="page-title">Dashboard</div>
+    <div class="page-sub">Overview of all your link audits</div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-card total">
+      <div class="stat-icon">🔗</div>
+      <div class="stat-value">${totalLinks.toLocaleString()}</div>
+      <div class="stat-label">Total Links Checked</div>
+    </div>
+    <div class="stat-card err404">
+      <div class="stat-icon">🚫</div>
+      <div class="stat-value" style="color:var(--red)">${total404}</div>
+      <div class="stat-label">404 Not Found</div>
+    </div>
+    <div class="stat-card redir">
+      <div class="stat-icon">↪️</div>
+      <div class="stat-value" style="color:var(--amber)">${totalRedirects}</div>
+      <div class="stat-label">Redirects (301 + 302)</div>
+    </div>
+    <div class="stat-card ok">
+      <div class="stat-icon">✅</div>
+      <div class="stat-value" style="color:var(--green)">${totalOK}</div>
+      <div class="stat-label">Links OK</div>
+    </div>
+  </div>
+
+  ${renderScanForm()}
+
+  <div class="section-header">
+    <div class="section-title">Recent Scans</div>
+    <button class="btn btn-outline btn-sm" onclick="navTo('scans')">View All →</button>
+  </div>
+  ${renderScanTable(scans.slice(0, 5))}
+  `;
+}
+
+function renderSEO() {
+  const f = state.seoForm;
+  const results = state.seoResults || [];
+  return `
+  <div class="page-header">
+    <div class="page-title">On-page SEO (W3C-style)</div>
+    <div class="page-sub">Analyze a single page for semantic & accessibility best practices</div>
+  </div>
+  <div class="scan-form-card">
+    <div class="scan-form-title">Check a Page</div>
+    <div class="scan-row">
+      <div class="form-group" style="flex:1">
+        <label class="form-label">Page URL</label>
+        <input class="form-input" type="url" placeholder="https://example.com/page" value="${f.url}" oninput="state.seoForm.url=this.value" />
+      </div>
+      <div class="form-group" style="flex:0 0 auto">
+        <label class="form-label" style="visibility:hidden">run</label>
+        <button class="btn btn-primary" style="width:auto;padding:11px 24px" onclick="runSEOCheck()" ${state.seoLoading ? 'disabled' : ''}>
+          ${state.seoLoading ? '⏳ Running...' : '🚦 Run Check'}
+        </button>
+      </div>
+    </div>
+    <p style="color:var(--muted);font-size:12px;margin-top:10px">Deep-link friendly: we only inspect the exact URL you provide (no site-wide crawl).</p>
+  </div>
+  ${state.seoLoading ? `<div class="loading-wrap"><div class="spinner"></div><div>Analyzing page…</div></div>` : ''}
+  ${!state.seoLoading && results.length ? `
+    <div class="seo-cards">
+      ${results.map(r => `
+        <div class="seo-card">
+          <div class="seo-title">${r.name}</div>
+          <div class="seo-status ${r.status}">${r.status === 'pass' ? '✅' : r.status === 'warn' ? '⚠️' : '⛔'} ${r.status.toUpperCase()}</div>
+          <div class="seo-details">${r.details}</div>
+        </div>
+      `).join('')}
+    </div>
+  ` : ''}
+  `;
+}
+
+function renderScanForm() {
+  const f = state.scanForm;
+  return `
+  <div class="scan-form-card">
+    <div class="scan-form-title">Start New Audit</div>
+    <div class="scan-row">
+      <div class="form-group" style="flex:1">
+        <label class="form-label">Website URL</label>
+        <input class="form-input" type="url" placeholder="https://your-website.com" 
+          value="${f.url}"
+          oninput="state.scanForm.url=this.value"
+          style="font-family:var(--font-mono);font-size:13px"
+        />
+      </div>
+      <div class="form-group" style="flex:0 0 auto">
+        <label class="form-label" style="visibility:hidden">go</label>
+        <button class="btn btn-primary" onclick="startScan()" style="width:auto;padding:11px 28px" ${state.loading ? 'disabled' : ''}>
+          ${state.loading ? '⏳ Starting...' : '⚡ Start Scan'}
+        </button>
+      </div>
+    </div>
+    <div class="options-row">
+      <div class="option-group">
+        <div class="option-label">Platform</div>
+        <select class="select-input" onchange="state.scanForm.platform=this.value">
+          <option value="web" ${f.platform==='web'?'selected':''}>🌐 Web</option>
+          <option value="shopify" ${f.platform==='shopify'?'selected':''}>🛍️ Shopify</option>
+          <option value="bigcommerce" ${f.platform==='bigcommerce'?'selected':''}>🏪 BigCommerce</option>
+          <option value="custom" ${f.platform==='custom'?'selected':''}>🔌 Custom</option>
+        </select>
+      </div>
+      <div class="option-group">
+        <div class="option-label">Max Depth</div>
+        <select class="select-input" onchange="state.scanForm.maxDepth=this.value">
+          <option value="1" ${f.maxDepth==1?'selected':''}>1 level</option>
+          <option value="2" ${f.maxDepth==2?'selected':''}>2 levels</option>
+          <option value="3" ${f.maxDepth==3?'selected':''}>3 levels</option>
+          <option value="5" ${f.maxDepth==5?'selected':''}>5 levels</option>
+        </select>
+      </div>
+      <div class="option-group">
+        <div class="option-label">Concurrency</div>
+        <select class="select-input" onchange="state.scanForm.concurrency=this.value">
+          <option value="5">5 threads</option>
+          <option value="10" ${f.concurrency==10?'selected':''}>10 threads</option>
+          <option value="20">20 threads</option>
+          <option value="50">50 threads</option>
+        </select>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderScans() {
+  return `
+  <div class="page-header">
+    <div class="page-title">All Scans</div>
+    <div class="page-sub">${state.scans.length} total audits</div>
+  </div>
+  ${renderScanForm()}
+  ${renderScanTable(state.scans)}`;
+}
+
+function renderScanTable(scans) {
+  if (state.scanLoading) {
+    return `<div class="loading-wrap"><div class="spinner"></div><div>Loading scans...</div></div>`;
+  }
+  if (!scans || scans.length === 0) {
+    return `<div class="empty-state">
+      <div class="empty-icon">🔍</div>
+      <div class="empty-title">No scans yet</div>
+      <div class="empty-sub">Start your first audit by entering a URL above.</div>
+    </div>`;
+  }
+  return `
+  <div class="table-card">
+    <table>
+      <thead>
+        <tr>
+          <th>URL</th>
+          <th>Platform</th>
+          <th>Status</th>
+          <th>404s</th>
+          <th>Redirects</th>
+          <th>OK</th>
+          <th>Total</th>
+          <th>Date</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        ${scans.map(s => `
+        <tr>
+          <td><div class="scan-url" title="${s.url}">${s.url}</div></td>
+          <td><span class="scan-platform">${platformIcon(s.platform)} ${s.platform}</span></td>
+          <td>
+            <span class="badge ${s.status}">
+              ${s.status === 'running' ? '◉ ' : ''}${s.status}
+            </span>
+          </td>
+          <td>
+            ${s.links_404 > 0
+              ? `<span class="count-pill"><span class="dot red"></span><b style="color:var(--red)">${s.links_404}</b></span>`
+              : `<span style="color:var(--muted2)">—</span>`}
+          </td>
+          <td>
+            ${(s.links_301 + s.links_302) > 0
+              ? `<span class="count-pill"><span class="dot amber"></span><b style="color:var(--amber)">${s.links_301 + s.links_302}</b></span>`
+              : `<span style="color:var(--muted2)">—</span>`}
+          </td>
+          <td>
+            <span class="count-pill"><span class="dot green"></span>${s.links_ok}</span>
+          </td>
+          <td style="color:var(--muted);font-size:12px">${s.total_links}</td>
+          <td style="color:var(--muted);font-size:12px">${formatTime(s.created_at)}</td>
+          <td>
+            ${s.status === 'completed'
+              ? `<button class="btn btn-outline btn-sm" onclick='openReport(${JSON.stringify(s)})'>View Report</button>`
+              : `<span style="color:var(--muted2);font-size:12px">${s.status === 'running' ? 'Running...' : '—'}</span>`
+            }
+          </td>
+        </tr>`).join('')}
+      </tbody>
+    </table>
+  </div>`;
+}
+
+function renderReport() {
+  const scan = state.currentScan;
+  if (!scan) return '';
+  const filtered = filterResults();
+
+  return `
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px">
+    <button class="btn btn-ghost btn-sm" onclick="navTo('scans')">← Back</button>
+    <div>
+      <div class="page-title" style="font-size:22px">${scan.url}</div>
+      <div class="page-sub">Scan completed ${formatTime(scan.created_at)} · ${scan.total_links} links checked</div>
+    </div>
+    <div style="margin-left:auto;display:flex;gap:8px">
+      <a href="${API}/v1/reports/${scan.id}/csv" 
+         style="text-decoration:none"
+         class="btn btn-outline btn-sm">⬇ Export CSV</a>
+    </div>
+  </div>
+
+  <div class="stats-grid" style="grid-template-columns:repeat(4,1fr)">
+    <div class="stat-card total"><div class="stat-icon">🔗</div><div class="stat-value">${scan.total_links}</div><div class="stat-label">Total Links</div></div>
+    <div class="stat-card err404"><div class="stat-icon">🚫</div><div class="stat-value" style="color:var(--red)">${scan.links_404}</div><div class="stat-label">404 Not Found</div></div>
+    <div class="stat-card redir"><div class="stat-icon">↪️</div><div class="stat-value" style="color:var(--amber)">${scan.links_301}</div><div class="stat-label">301 Permanent</div></div>
+    <div class="stat-card redir"><div class="stat-icon">↩️</div><div class="stat-value" style="color:#ffcc55">${scan.links_302}</div><div class="stat-label">302 Temporary</div></div>
+  </div>
+
+  <div class="report-panel">
+    <div class="report-tabs">
+      ${[
+        ['all', 'All Links', state.currentResults.length],
+        ['404', '404 Errors', countByStatus(404)],
+        ['301', '301 Redirects', countByStatus(301)],
+        ['302', '302 Redirects', countByStatus(302)],
+        ['ok', 'OK (200)', countByStatus(200)],
+      ].map(([id, label, count]) => `
+        <button class="report-tab ${state.reportTab === id ? 'active' : ''}" onclick="setState({reportTab:'${id}'})">
+          ${label}<span class="tab-count">${count}</span>
+        </button>
+      `).join('')}
+    </div>
+
+    <div class="table-card">
+      ${state.currentResults.length === 0 ? `
+        <div class="loading-wrap"><div class="spinner"></div><div>Loading results...</div></div>
+      ` : filtered.length === 0 ? `
+        <div class="empty-state">
+          <div class="empty-icon">✨</div>
+          <div class="empty-title">No issues in this category</div>
+        </div>
+      ` : filtered.map(r => `
+        <div class="result-row">
+          <div style="display:flex;align-items:flex-start;gap:10px">
+            <span class="status-badge ${statusClass(r.status_code)}">${r.status_code || 'ERR'}</span>
+            <div style="flex:1">
+              <div class="result-dest">${r.dest_url}</div>
+              ${r.source_url ? `<div class="result-source">↳ from ${r.source_url}</div>` : ''}
+              ${r.redirect_to ? `<div class="result-source">→ <span class="redirect-url">${r.redirect_to}</span></div>` : ''}
+            </div>
+            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">
+              <div class="resp-time">${r.response_time_ms}ms</div>
+              <div style="font-size:11px;color:var(--muted2)">depth ${r.depth}</div>
+            </div>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  </div>`;
+}
+
+function renderKeys() {
+  return `
+  <div class="page-header">
+    <div class="page-title">API Keys</div>
+    <div class="page-sub">Connect LinkRadar to Shopify, BigCommerce, and other platforms</div>
+  </div>
+
+  ${state.newKey ? `
+    <div class="new-key-reveal">
+      <div class="new-key-label">⚠️ Copy your API key — it won't be shown again</div>
+      <div class="new-key-value">${state.newKey.key}</div>
+      <div class="new-key-warn">Store this securely. Use it as X-API-Key header in all API requests.</div>
+    </div>
+  ` : ''}
+
+  <div class="scan-form-card">
+    <div class="scan-form-title" style="font-size:15px">Create New API Key</div>
+    <div class="scan-row">
+      <div class="form-group">
+        <label class="form-label">Label</label>
+        <input class="form-input" type="text" placeholder="e.g. My Shopify Store" 
+          value="${state.keyForm.label}"
+          oninput="state.keyForm.label=this.value"
+        />
+      </div>
+      <div class="form-group" style="flex:0 0 160px">
+        <label class="form-label">Platform</label>
+        <select class="select-input" style="width:100%" onchange="state.keyForm.platform=this.value">
+          <option value="web">🌐 Web</option>
+          <option value="shopify">🛍️ Shopify</option>
+          <option value="bigcommerce">🏪 BigCommerce</option>
+          <option value="custom">🔌 Custom</option>
+        </select>
+      </div>
+      <div class="form-group" style="flex:0 0 auto;margin-bottom:0">
+        <label class="form-label" style="visibility:hidden">go</label>
+        <button class="btn btn-primary" style="width:auto" onclick="createAPIKey()" ${state.loading?'disabled':''}>
+          ${state.loading ? '...' : '+ Generate Key'}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title" style="margin-bottom:16px">Your Keys</div>
+
+  ${state.apiKeys.length === 0 ? `
+    <div class="empty-state">
+      <div class="empty-icon">🔑</div>
+      <div class="empty-title">No API keys yet</div>
+      <div class="empty-sub">Create a key to integrate with your platforms.</div>
+    </div>
+  ` : state.apiKeys.map(k => `
+    <div class="key-card">
+      <div class="key-platform-icon">${platformIcon(k.platform)}</div>
+      <div class="key-info">
+        <div class="key-label">${k.label}</div>
+        <div class="key-platform">${k.platform} · Created ${formatTime(k.created_at)}</div>
+      </div>
+      <div class="key-value">${k.key}</div>
+    </div>
+  `).join('')}
+
+  <div class="divider"></div>
+  <div class="section-title" style="margin-bottom:12px">Usage Example</div>
+  <div class="code">curl -X POST ${API}/v1/scans \\
+  -H "X-API-Key: lr_your_key_here" \\
+  -H "Content-Type: application/json" \\
+  -d '{"url":"https://your-store.myshopify.com","platform":"shopify","max_depth":3}'</div>
+  `;
+}
+
+// ────────────────────────────────────────────
+// Event binding helpers
+// ────────────────────────────────────────────
+
+function bindAuth() {
+  // nothing extra needed — all inline handlers
+}
+
+function bindMain() {
+  // nothing extra needed
+}
+
+// Expose to global scope for inline handlers
+Object.assign(window, {
+  setState, navTo, doAuth, startScan, openReport, loadScans, loadAPIKeys,
+  createAPIKey, logout, runSEOCheck, state,
+});
+
+// Initial render
+render();
+if (state.token) loadScans();
+</script>
+</body>
+</html>
